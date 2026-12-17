@@ -161,6 +161,7 @@ function corgiBody() {
       const w = Math.exp(-((X - lx) ** 2 + (Z - lz) ** 2) / 0.026 ** 2) * Math.min(1, -y * 1.6);
       Y -= 0.022 * w; X += (lx - X) * 0.4 * w; Z += (lz - Z) * 0.4 * w;
     });
+    if (y < 0) Y += 0.012 * smooth(-0.3, -0.9, z);   // (his seat tucked up underneath, clear of the floor as he sits)
     p.setXYZ(i, X, Y, Z);
     // white underneath and up the chest, tan over the back and sides
     // (the chest the coat's colour too, but for a narrow white bib down its middle)
@@ -209,7 +210,7 @@ export function makeCorgi() {
     const fawn = new THREE.Color(picked(0xc99a62)), wh = new THREE.Color(picked(0xf6f0e6)), cc = new THREE.Color();
     for (let i = 0; i < sp.count; i++) { const ax = Math.abs(sp.getX(i)) / 0.05, ay = sp.getY(i) / 0.05; cc.copy(wh).lerp(fawn, smooth(0.18, 0.5, ax) * smooth(-0.95, -0.4, ay)); sc.push(cc.r, cc.g, cc.b); }
     sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
-    const seat = new THREE.Mesh(sg, m.body); seat.position.set(0, C_HIP + 0.02, -0.098); seat.scale.set(1.2, 0.85, 0.58); seat.castShadow = true; b.add(seat);
+    const seat = new THREE.Mesh(sg, m.body); seat.position.set(0, C_HIP + 0.028, -0.098); seat.scale.set(1.2, 0.8, 0.58); seat.castShadow = true; b.add(seat);
   }
   soft(0.052, 13, m.tan, 0, C_HIP + 0.042, 0.104, 1.08, 1.05, 0.62);
   soft(0.026, 14, m.white, 0, C_HIP + 0.03, 0.132, 0.85, 1.4, 0.55);
@@ -238,7 +239,7 @@ export function makeCorgi() {
     const front = i < 2, hip = new THREE.Group(); hip.position.set(x, C_HIP, z); b.add(hip);
     const leg = new THREE.Mesh(corgiLeg(), front ? m.white : m.tan); leg.castShadow = true; hip.add(leg);
     ball(0.017, m.white, 0, -C_LEG, 0.005, hip, 1, 0.7, 1.25);
-    hip.userData.front = front;
+    hip.userData.front = front; hip.userData.y = C_HIP; hip.userData.z = z;
     return hip;
   });
   // his tail: long and bushy, carried up off his seat and curling forward over his back, thick at the root (sunk into
@@ -264,7 +265,8 @@ export function makeCorgi() {
   tg.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); tg.computeVertexNormals();
   const tm = new THREE.Mesh(tg, m.tail); tm.castShadow = true; tail.add(tm);
 
-  return { g, b, head, legs, tail, paw: new THREE.Vector3(0, 0.011, 0.093), t: Math.random() * 10, placed: false, sit: 0, name: '蘿蔔糕', line: '汪！', bubbleY: 0.4, trail: [], spot: null };
+  return { g, b, head, legs, tail, sitAngle: 0.3, sitLift: 0.022, sitRaise: [0, -0.002],   // (so long and low: rocks back less, lifted a little on his front legs)
+    paw: new THREE.Vector3(0, 0.011, 0.093), t: Math.random() * 10, placed: false, sit: 0, name: '蘿蔔糕', line: '汪！', bubbleY: 0.4, trail: [], spot: null };
 }
 
 // 阿妮: a shiba inu, round as a gas cylinder (品種: 瓦斯桶). A short pear of a barrel on stubby legs, red-tan with a darker
@@ -362,7 +364,7 @@ function shibaTail() {
 
 export function makeShiba() {
   const m = shibaMats();
-  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.scale.setScalar(1.45);
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.scale.setScalar(1.68);
   const body = new THREE.Mesh(shibaBody(), m.body); body.position.set(0, H_HIP + 0.046, 0); body.castShadow = true; b.add(body);
 
   const head = new THREE.Group(); head.position.set(0, H_HIP + 0.122, 0.082); b.add(head);
@@ -394,28 +396,33 @@ export function makeShiba() {
   const t = new THREE.Mesh(shibaTail(), m.body); t.castShadow = true; tail.add(t);
 
   return { g, b, head, legs, tail, wag: 0.25, sitAngle: 0.3, sitRaise: [0.002, 0.008],   // (so short and round: rocks back less, hips drawn up into him)
-     paw: new THREE.Vector3(0, 0.011, 0.057), t: Math.random() * 10, placed: false, sit: 0, name: '阿妮', line: '汪！', bubbleY: 0.4, trail: [], spot: null };
+     paw: new THREE.Vector3(0, 0.011, 0.057), t: Math.random() * 10, placed: false, sit: 0, name: '阿妮', line: '汪！', bubbleY: 0.46, trail: [], spot: null };
 }
 
 // trot (legs swinging, a little bounce) or sit; the tail wags all the while. Sitting, he rocks back about where his front
 // paws stand (so they stay planted, his front legs kept upright), down onto his haunches, his back legs folded forward
 // flat along the floor, his head tipped down again to look ahead
-const PAW = new THREE.Vector3(0, 0.011, 0.073), X = new THREE.Vector3(1, 0, 0), _p = new THREE.Vector3();
+const PAW = new THREE.Vector3(0, 0.011, 0.073), X = new THREE.Vector3(1, 0, 0), _p = new THREE.Vector3(), _u = new THREE.Vector3();
 const SIT = 0.4;   // (how far back he rocks to sit: down onto his haunches on such short legs)
 export function animateDog(dog, dt, moving) {
   dog.t += dt;
   dog.sit += ((moving ? 0 : 1) - dog.sit) * Math.min(1, dt * 5);
   const s = dog.sit, stride = Math.sin(dog.t * 17) * 0.55 * (1 - s), tip = -(dog.sitAngle ?? SIT) * s;
+  const e = s * (2 - s), lift = dog.sitLift ?? 0;   // (e: drawn up early, so nothing dips on the way down)
   dog.legs.forEach((h, i) => {
     const sw = (i === 0 || i === 3 ? 1 : -1) * stride;
     // (angles against the floor: the front legs stay upright, the back ones swing round to lie flat forward)
     h.rotation.x = sw - tip + (h.userData.front ? 0 : -Math.PI / 2 * s);
-    if (dog.sitRaise) h.position.y = h.userData.y + dog.sitRaise[h.userData.front ? 0 : 1] * s * (2 - s);   // (drawn up early, so nothing dips on the way down)
+    // (hips drawn up into him, or let down; his front ones let down by as much as he's lifted, so those paws stay put)
+    if (dog.sitRaise || lift) h.position.y = h.userData.y + ((dog.sitRaise?.[h.userData.front ? 0 : 1] ?? 0) - (h.userData.front ? lift : 0)) * e;
   });
   dog.b.rotation.x = tip;
   const paw = dog.paw || PAW;   // (where his front paws stand: further forward on a long dog)
   dog.b.position.copy(paw).sub(_p.copy(paw).applyAxisAngle(X, tip));
+  if (lift) dog.b.position.addScaledVector(_u.set(0, 1, 0).applyAxisAngle(X, tip), lift * e);
   dog.b.position.y += Math.abs(Math.sin(dog.t * 17)) * 0.007 * (1 - s);
+  // (lifted, his front hips are also set forward, so those paws don't slide back as he rocks)
+  if (lift) dog.legs.forEach(h => { if (h.userData.front) h.position.z = (h.userData.z - dog.b.position.z - h.position.y * Math.sin(tip)) / Math.cos(tip); });
   dog.head.rotation.x = -tip * 0.85;
   dog.tail.rotation.z = Math.sin(dog.t * (moving ? 18 : 11)) * (dog.wag ?? 0.45);
 }
