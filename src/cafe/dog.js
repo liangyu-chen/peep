@@ -267,6 +267,136 @@ export function makeCorgi() {
   return { g, b, head, legs, tail, paw: new THREE.Vector3(0, 0.011, 0.093), t: Math.random() * 10, placed: false, sit: 0, name: '蘿蔔糕', line: '汪！', bubbleY: 0.4, trail: [], spot: null };
 }
 
+// 阿妮: a shiba inu, round as a gas cylinder (品種: 瓦斯桶). A short pear of a barrel on stubby legs, red-tan with a darker
+// back over cream (puffy cheeks, chest, belly, socks), little brows, open almond eyes, rounded ears, a bushy tail curled
+// up on her back. Goes about just as the others do.
+const SHIBA = { tan: 0xa8703c, saddle: 0x83502a, cream: 0xe6d3b0 };
+const shibaColors = () => ({ tan: new THREE.Color(picked(SHIBA.tan)), saddle: new THREE.Color(picked(SHIBA.saddle)), cream: new THREE.Color(picked(SHIBA.cream)) });
+let HM = null;
+const shibaMats = () => HM || (HM = {
+  body: mat(0xffffff, { roughness: 0.95, vertexColors: true }),
+  tan: mat(picked(SHIBA.tan), { roughness: 0.95 }),
+  white: mat(picked(SHIBA.cream), { roughness: 0.95 }),
+  dark: mat(0x141214, { roughness: 0.35 }),
+  shine: mat(0xffffff, { roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.4 }),
+  tongue: mat(picked(0xe0647e), { roughness: 0.5 }),
+});
+const H_LEG = 0.035, H_HIP = H_LEG + 0.011;
+const H_LEG_AT = [[0.038, 0.052], [-0.038, 0.052], [0.04, -0.05], [-0.04, -0.05]];
+let shibaBodyGeo = null;
+function shibaBody() {
+  if (shibaBodyGeo) return shibaBodyGeo;
+  const g = new THREE.SphereGeometry(1, 32, 24), p = g.attributes.position, col = [];
+  const { tan, saddle, cream } = shibaColors(), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    // the sphere squared off into a barrel: flattish sides and ends, well rounded corners
+    const sx = p.getX(i), sy = p.getY(i), sz = p.getZ(i), k = Math.pow(Math.hypot(sx, sy) ** 3 + Math.abs(sz) ** 3, -1 / 3);
+    const x = sx * k, y = sy * k, z = sz * k;
+    const lift = y < 0 ? 0.012 * smooth(-0.2, -0.9, z) : 0;   // (tucked up under the rump, clear of the floor as he sits)
+    const pear = 1 + 0.1 * smooth(0.3, -0.7, z) * smooth(0.5, -0.3, y);   // (broader low down toward the rump)
+    p.setXYZ(i, x * 0.07 * pear, y * 0.068 + lift, z * 0.094);
+    const edge = -0.28 + 0.38 * smooth(0.3, 0.9, z);
+    const under = smooth(edge + 0.14, edge - 0.14, y), chest = smooth(0.55, 0.85, z) * smooth(0.4, 0, y) * smooth(0.9, 0.5, Math.abs(x));
+    c.copy(tan).lerp(saddle, smooth(0.25, 0.9, y) * 0.85).lerp(cream, Math.min(1, under + chest)); col.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals(); return (shibaBodyGeo = g);
+}
+// her head: tan, darker on top, the cream of her cheeks and chin painted on
+let shibaHeadGeo = null;
+function shibaHead() {
+  if (shibaHeadGeo) return shibaHeadGeo;
+  const g = new THREE.SphereGeometry(0.056, 32, 24), p = g.attributes.position, col = [];
+  const { tan, saddle, cream } = shibaColors(), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i) / 0.056, y = p.getY(i) / 0.056, z = p.getZ(i) / 0.056;
+    const edge = -0.1 + 0.3 * smooth(0.15, 0.65, Math.abs(x));   // (low over the nose, higher out on the cheeks)
+    const w = Math.min(1, smooth(edge + 0.08, edge - 0.08, y) * smooth(-0.3, 0.15, z) + smooth(-0.5, -0.75, y) * smooth(-0.6, -0.2, z));
+    c.copy(tan).lerp(saddle, smooth(0.35, 0.9, y) * 0.85).lerp(cream, w); col.push(c.r, c.g, c.b);
+    // (puffy cheeks: the lower sides of the head itself swelling out and sagging a little, one broad round face)
+    const puff = smooth(0.25, -0.3, y) * smooth(0.2, 0.8, Math.abs(x));
+    p.setXYZ(i, p.getX(i) * (1 + 0.12 * puff), p.getY(i) - 0.005 * puff, p.getZ(i));
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.computeVertexNormals();
+  const n = g.attributes.normal, a = new THREE.Vector3(), o = new THREE.Vector3();
+  for (let i = 0; i < n.count; i += 33) { a.fromBufferAttribute(n, i).add(o.fromBufferAttribute(n, i + 32)).normalize(); n.setXYZ(i, a.x, a.y, a.z); n.setXYZ(i + 32, a.x, a.y, a.z); }   // (no crease at the seam)
+  return (shibaHeadGeo = g);
+}
+let shibaLegGeo = null;
+const shibaLeg = () => shibaLegGeo || (shibaLegGeo = new THREE.LatheGeometry([[0.0001, -H_LEG], [0.015, -H_LEG + 0.004], [0.017, -H_LEG * 0.5], [0.021, -H_LEG * 0.1], [0.022, 0.012], [0.0001, 0.03]].map(([r, y]) => new THREE.Vector2(r, y)), 12));
+// her front legs: the same shape, cream from halfway down
+let shibaSockGeo = null;
+function shibaSock() {
+  if (shibaSockGeo) return shibaSockGeo;
+  const g = shibaLeg().clone(), p = g.attributes.position, col = [];
+  const { tan, cream } = shibaColors(), c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { c.copy(cream).lerp(tan, smooth(-H_LEG * 0.5, -H_LEG * 0.1, p.getY(i))); col.push(c.r, c.g, c.b); }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  return (shibaSockGeo = g);
+}
+// her tail: bushy and tufted, curled up over her back, cream along the inside of the curl and at the tip
+let shibaTailGeo = null;
+function shibaTail() {
+  if (shibaTailGeo) return shibaTailGeo;
+  const curve = new THREE.CatmullRomCurve3([[0, -0.012, 0.012], [0, 0.026, -0.014], [0, 0.056, 0.004], [0.006, 0.054, 0.034], [0.014, 0.034, 0.042], [0.016, 0.024, 0.02]].map(a => new THREE.Vector3(...a)));
+  const SEG = 26, SIDES = 11;
+  const g = taperedTube(curve, 0.026, 0.01, SEG, SIDES), p = g.attributes.position, col = [];
+  const { tan, cream } = shibaColors(), c = new THREE.Color(), ctr = new THREE.Vector3(), v = new THREE.Vector3(), r = new THREE.Vector3(), eye = new THREE.Vector3(0.006, 0.026, 0.014);   // (the middle of the curl)
+  let sd = 5151; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  for (let i = 0; i <= SEG; i++) {
+    const u = i / SEG; curve.getPointAt(u, ctr);
+    const bulge = (1 + 0.15 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (u > 0.92 ? 1 - (u - 0.92) * 8 : 1);
+    const ring = []; for (let j = 0; j < SIDES; j++) ring.push(1 + (rnd() - 0.45) * 0.1);
+    const inward = eye.clone().sub(ctr).normalize();
+    for (let j = 0; j <= SIDES; j++) {
+      const k = i * (SIDES + 1) + j;
+      r.fromBufferAttribute(p, k).sub(ctr);
+      c.copy(tan).lerp(cream, Math.max(smooth(0.2, 0.8, r.clone().normalize().dot(inward)), smooth(0.75, 1, u))); col.push(c.r, c.g, c.b);
+      v.copy(r).multiplyScalar(bulge * ring[j % SIDES]).add(ctr); p.setXYZ(k, v.x, v.y, v.z);
+    }
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  return (shibaTailGeo = g);
+}
+
+export function makeShiba() {
+  const m = shibaMats();
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b); g.scale.setScalar(1.45);
+  const body = new THREE.Mesh(shibaBody(), m.body); body.position.set(0, H_HIP + 0.046, 0); body.castShadow = true; b.add(body);
+
+  const head = new THREE.Group(); head.position.set(0, H_HIP + 0.122, 0.082); b.add(head);
+  { const hm = new THREE.Mesh(shibaHead(), m.body); hm.scale.set(1.28, 0.98, 0.95); hm.castShadow = true; head.add(hm); }
+  ball(0.024, m.white, 0, -0.02, 0.05, head, 1.25, 0.75, 0.85);                   // muzzle
+  ball(0.008, m.dark, 0, -0.01, 0.068, head, 1.2, 0.9, 0.8);                      // nose
+  [-1, 1].forEach(s => {
+    // open almond eyes, slanting up outward
+    ball(0.0075, m.dark, s * 0.022, 0.008, 0.05, head, 1.35, 0.75, 0.6).rotation.z = s * 0.25;
+    ball(0.002, m.shine, s * 0.022 + 0.003, 0.0105, 0.0545, head);
+    ball(0.007, m.white, s * 0.022, 0.024, 0.0425, head, 1.2, 0.8, 0.5);          // brows
+    // rounded ears set wide, cream inside
+    const ear = new THREE.Group(); ear.position.set(s * 0.04, 0.042, -0.006); ear.rotation.set(0.12, 0, -s * 0.5); head.add(ear);
+    const outer = new THREE.Mesh(earGeo(), m.tan); outer.scale.set(0.55, 0.48, 0.26); outer.castShadow = true; ear.add(outer);
+    const inner = new THREE.Mesh(earGeo(), m.white); inner.position.set(0, 0.004, 0.005); inner.scale.set(0.36, 0.34, 0.18); ear.add(inner);
+  });
+  const tongue = new THREE.Mesh(new THREE.SphereGeometry(0.009, 8, 6), m.tongue);
+  tongue.position.set(0, -0.039, 0.061); tongue.scale.set(0.95, 1.3, 0.35); tongue.rotation.x = 0.35; head.add(tongue);
+
+  const legs = H_LEG_AT.map(([x, z], i) => {
+    const front = i < 2, hip = new THREE.Group(); hip.position.set(x, H_HIP, z); b.add(hip);
+    const leg = new THREE.Mesh(front ? shibaSock() : shibaLeg(), front ? m.body : m.tan); leg.castShadow = true; hip.add(leg);
+    ball(0.017, m.white, 0, -H_LEG, 0.005, hip, 1, 0.7, 1.25);
+    hip.userData.front = front; hip.userData.y = H_HIP;
+    return hip;
+  });
+
+  const tail = new THREE.Group(); tail.position.set(0, H_HIP + 0.082, -0.082); b.add(tail);
+  const t = new THREE.Mesh(shibaTail(), m.body); t.castShadow = true; tail.add(t);
+
+  return { g, b, head, legs, tail, wag: 0.25, sitAngle: 0.3, sitRaise: [0.002, 0.008],   // (so short and round: rocks back less, hips drawn up into him)
+     paw: new THREE.Vector3(0, 0.011, 0.057), t: Math.random() * 10, placed: false, sit: 0, name: '阿妮', line: '汪！', bubbleY: 0.4, trail: [], spot: null };
+}
+
 // trot (legs swinging, a little bounce) or sit; the tail wags all the while. Sitting, he rocks back about where his front
 // paws stand (so they stay planted, his front legs kept upright), down onto his haunches, his back legs folded forward
 // flat along the floor, his head tipped down again to look ahead
@@ -275,18 +405,19 @@ const SIT = 0.4;   // (how far back he rocks to sit: down onto his haunches on s
 export function animateDog(dog, dt, moving) {
   dog.t += dt;
   dog.sit += ((moving ? 0 : 1) - dog.sit) * Math.min(1, dt * 5);
-  const s = dog.sit, stride = Math.sin(dog.t * 17) * 0.55 * (1 - s), tip = -SIT * s;
+  const s = dog.sit, stride = Math.sin(dog.t * 17) * 0.55 * (1 - s), tip = -(dog.sitAngle ?? SIT) * s;
   dog.legs.forEach((h, i) => {
     const sw = (i === 0 || i === 3 ? 1 : -1) * stride;
     // (angles against the floor: the front legs stay upright, the back ones swing round to lie flat forward)
     h.rotation.x = sw - tip + (h.userData.front ? 0 : -Math.PI / 2 * s);
+    if (dog.sitRaise) h.position.y = h.userData.y + dog.sitRaise[h.userData.front ? 0 : 1] * s * (2 - s);   // (drawn up early, so nothing dips on the way down)
   });
   dog.b.rotation.x = tip;
   const paw = dog.paw || PAW;   // (where his front paws stand: further forward on a long dog)
   dog.b.position.copy(paw).sub(_p.copy(paw).applyAxisAngle(X, tip));
   dog.b.position.y += Math.abs(Math.sin(dog.t * 17)) * 0.007 * (1 - s);
   dog.head.rotation.x = -tip * 0.85;
-  dog.tail.rotation.z = Math.sin(dog.t * (moving ? 18 : 11)) * 0.45;
+  dog.tail.rotation.z = Math.sin(dog.t * (moving ? 18 : 11)) * (dog.wag ?? 0.45);
 }
 
 // ---------------------------------------------------------------- going about with them

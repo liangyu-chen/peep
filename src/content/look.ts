@@ -271,8 +271,8 @@ export function tattooOf(look: Look): Record<string, string> {
   return out;
 }
 
-// a little companion that goes about with them (路易斯 the bear flies at their shoulder, 夜叉丸 the Pomeranian trots at their feet)
-export const COMPANIONS: Option[] = [{ value: 'none', label: '無' }, { value: 'bear', label: '路易斯' }, { value: 'dog', label: '夜叉丸' }, { value: 'corgi', label: '蘿蔔糕' }];
+// a little companion that goes about with them (路易斯 the bear flies at their shoulder, 夜叉丸 the Pomeranian, 蘿蔔糕 the corgi and 阿妮 the shiba trot at their feet)
+export const COMPANIONS: Option[] = [{ value: 'none', label: '無' }, { value: 'bear', label: '路易斯' }, { value: 'dog', label: '夜叉丸' }, { value: 'corgi', label: '蘿蔔糕' }, { value: 'shiba', label: '阿妮' }];
 export const companionOf = (look: Look) => pickIn(COMPANIONS, look.companion, 'none');
 
 

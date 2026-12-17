@@ -7,7 +7,7 @@ import { S } from './state.js';
 import { K } from './util.js';
 import { KERB, RISE, BACK_DROP, inBackHall } from './layout.js';
 import { makeBear, followBear } from './bear.js';
-import { makeDog, makeCorgi, followDog } from './dog.js';
+import { makeDog, makeCorgi, makeShiba, followDog } from './dog.js';
 import { moverShadows, highQuality } from './quality.js';
 import { createMoodPlan, removeMood } from './mood.js';
 
@@ -291,8 +291,9 @@ export class Person {
     // a companion going about with them (this.bear, whichever it is): 路易斯 the bear flying at their shoulder, or 夜叉丸
     // the dog trotting at their feet; click it and it says its piece
     const pet = this.look?.companion;
-    if (pet === 'bear' || pet === 'dog' || pet === 'corgi') {
-      this.bear = pet === 'dog' ? Object.assign(makeDog(), { follow: followDog, kind: 'dog' }) : pet === 'corgi' ? Object.assign(makeCorgi(), { follow: followDog, kind: 'corgi' }) : Object.assign(makeBear(), { follow: followBear, kind: 'bear', name: '路易斯', line: '愛老公', bubbleY: 0.24 }); mergeParts(this.bear.g); this.bear.g.traverse(o => { if (o.isMesh) o.userData.bearOf = this; }); ctx.scene.add(this.bear.g); moverShadows(this.bear.g);
+    const makeHound = { dog: makeDog, corgi: makeCorgi, shiba: makeShiba }[pet];
+    if (pet === 'bear' || makeHound) {
+      this.bear = makeHound ? Object.assign(makeHound(), { follow: followDog, kind: pet }) : Object.assign(makeBear(), { follow: followBear, kind: 'bear', name: '路易斯', line: '愛老公', bubbleY: 0.24 }); mergeParts(this.bear.g); this.bear.g.traverse(o => { if (o.isMesh) o.userData.bearOf = this; }); ctx.scene.add(this.bear.g); moverShadows(this.bear.g);
       if (this.bear.kind !== 'bear') this.bear.g.visible = false;
       this.bear.bubble = document.createElement('div'); this.bear.bubble.className = 'bubble'; this.bear.bubble.style.opacity = 0; this.bear.bubbleT = 0;
       S.labelsEl.append(this.bear.bubble);

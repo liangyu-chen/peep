@@ -10,7 +10,7 @@ import { DAYS, smokeState, sendOutToSmoke } from './sim.js';
 import { sayLine } from './content.js';
 import { canInviteTops, inviteTops } from './tops.js';
 import { portraitOf, petPortraitOf } from './portrait.js';
-import { makeDog, makeCorgi } from './dog.js';
+import { makeDog, makeCorgi, makeShiba } from './dog.js';
 import { makeBear } from './bear.js';
 import { setStoreLight, setToiletLight } from './world/lights.js';
 import { setQuality, DEFAULT_QUALITY } from './quality.js';
@@ -50,6 +50,7 @@ const PET_INFO = {
   bear: { kind: '聚酯纖維', note: '總是飛在主人的肩膀旁', make: makeBear },
   dog: { kind: '博美狗', note: '有脫毛症，只剩頭跟背上一小塊還是蓬蓬的毛', make: makeDog },
   corgi: { kind: '柯基', note: '短腿長身，金黃色的毛，長長的尾巴', make: makeCorgi },
+  shiba: { kind: '瓦斯桶', note: '圓滾滾，臉頰蓬蓬，捲尾巴', make: makeShiba },
 };
 export function openPetCard(owner) { S.selected = { pet: owner.bear, owner }; $('card').hidden = false; fillCard(); sfx('boop'); }
 function fillPetCard(s) {
